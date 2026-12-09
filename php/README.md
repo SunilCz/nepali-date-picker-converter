@@ -20,11 +20,11 @@ This method uses the library's JavaScript UMD bundle to mount the React-based da
 <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 
-<!-- Nepali Date Picker & Styles (v0.1.31) -->
-<script src="https://unpkg.com/nepali-date-picker-converter@0.1.31/dist/bundle.react.umd.js"></script>
+<!-- Nepali Date Picker & Styles (v0.1.34) -->
+<script src="https://unpkg.com/nepali-date-picker-converter@0.1.34/dist/bundle.react.umd.js"></script>
 <link
   rel="stylesheet"
-  href="https://unpkg.com/nepali-date-picker-converter@0.1.31/dist/bundle.react.umd.css"
+  href="https://unpkg.com/nepali-date-picker-converter@0.1.34/dist/bundle.react.umd.css"
 />
 ```
 
@@ -111,7 +111,7 @@ adInput.addEventListener("change", (e) => {
 
 ## ⚙️ Server-Side: Logic & Conversion
 
-If you need to handle conversions on your server (e.g., converting stored BS dates to AD before saving to a SQL database), use the provided PHP helper class. It now includes the **full 100-year calendar data (2000-2099 BS)**.
+If you need to handle conversions on your server (e.g., converting stored BS dates to AD before saving to a SQL database), use the provided PHP helper class. It now includes the **full 100-year calendar data (1970-2099 BS)**.
 
 ### 1. Setup
 
@@ -213,8 +213,8 @@ $ad = NepaliDateConverter::bsToAd((int)$y, (int)$m, (int)$d);
     <title>PHP Nepali Date Demo</title>
     <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-    <script src="https://unpkg.com/nepali-date-picker-converter@0.1.31/dist/bundle.react.umd.js"></script>
-    <link rel="stylesheet" href="https://unpkg.com/nepali-date-picker-converter@0.1.31/dist/bundle.react.umd.css">
+    <script src="https://unpkg.com/nepali-date-picker-converter@0.1.34/dist/bundle.react.umd.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/nepali-date-picker-converter@0.1.34/dist/bundle.react.umd.css">
 </head>
 <body>
     <h1>Nepali Date Integration</h1>
