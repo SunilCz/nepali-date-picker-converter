@@ -51,7 +51,7 @@ You can use the library directly in your HTML files.
 #### Core Logic Only (**React-Free**, 16KB)
 
 ```html
-<script src="https://unpkg.com/nepali-date-picker-converter@0.1.35-beta.1/dist/bundle.umd.js"></script>
+<script src="https://unpkg.com/nepali-date-picker-converter@0.2.0/dist/bundle.umd.js"></script>
 ```
 
 #### Full UI Component (Requires React)
@@ -62,10 +62,10 @@ You can use the library directly in your HTML files.
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 
 <!-- Library & Styles -->
-<script src="https://unpkg.com/nepali-date-picker-converter@0.1.35-beta.1/dist/bundle.react.umd.js"></script>
+<script src="https://unpkg.com/nepali-date-picker-converter@0.2.0/dist/bundle.react.umd.js"></script>
 <link
   rel="stylesheet"
-  href="https://unpkg.com/nepali-date-picker-converter@0.1.35-beta.1/dist/bundle.react.umd.css"
+  href="https://unpkg.com/nepali-date-picker-converter@0.2.0/dist/bundle.react.umd.css"
 />
 ```
 
@@ -293,7 +293,7 @@ The popover is exposed as a `dialog` with a labelled `grid`, and the month and y
 - The picker renders nothing on the server and appears after mount, so it never causes a hydration mismatch.
 - Tested with Next.js 13.5, 14, 15 and 16 (React 18.2 – 19).
 
-### ⬆️ Upgrading to 0.1.35
+### ⬆️ Upgrading to 0.2.0
 
 - **Calendar data corrected for 1970–2099 BS** (verified against Nepali Patro). Version 0.1.34 had wrong month lengths for BS 1970–1999 and parts of 2084–2099, so dates in those years shift. 2000–2083 are unchanged.
 - **`bsToAd` is stricter:** a day or month that does not exist returns `null` / `""` instead of rolling into the next month.
@@ -360,7 +360,7 @@ mountNepaliDatePicker("#root", {
   import {
     adToBs,
     bsToAd,
-  } from "https://unpkg.com/nepali-date-picker-converter@0.1.35-beta.1/dist/index.mjs";
+  } from "https://unpkg.com/nepali-date-picker-converter@0.2.0/dist/index.mjs";
   const bsDate = adToBs(new Date());
   console.log(bsDate);
 </script>

@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.1.35-beta.1
+## 0.2.0
+
+First stable release of the changes previewed in `0.1.35-beta.0` and `0.1.35-beta.1`. This is a new minor version because it contains breaking changes (see "Changed"), so `^0.1.x` ranges do not pick it up automatically. Upgrade from `0.1.34` on purpose.
 
 ### Fixed
 - Calendar data for 1970–2099 BS now matches Nepali Patro. 0.1.34 had wrong month lengths for BS 1970–1999 and parts of 2084–2099.
