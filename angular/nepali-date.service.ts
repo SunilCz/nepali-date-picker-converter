@@ -13,7 +13,7 @@
  */
 
 import { Injectable } from '@angular/core';
-import { adToBs, bsToAd, formatBs, formatAd } from '../dist/index';
+import { adToBs, bsToAd, formatBs, formatAd } from 'nepali-date-picker-converter/core';
 
 export interface BSDate {
   year: number;
@@ -29,9 +29,9 @@ export class NepaliDateService {
   /**
    * Convert English (AD) date to Nepali (BS) date
    * @param adDate JavaScript Date object
-   * @returns BSDate object with year, month, day
+   * @returns BSDate object with year, month, day, or null when the date is outside 1970-2099 BS
    */
-  adToBs(adDate: Date): BSDate {
+  adToBs(adDate: Date): BSDate | null {
     return adToBs(adDate);
   }
 
@@ -40,9 +40,9 @@ export class NepaliDateService {
    * @param bsYear Nepali year
    * @param bsMonth Nepali month (1-12)
    * @param bsDay Nepali day
-   * @returns JavaScript Date object
+   * @returns JavaScript Date object (UTC midnight), or null when out of range
    */
-  bsToAd(bsYear: number, bsMonth: number, bsDay: number): Date {
+  bsToAd(bsYear: number, bsMonth: number, bsDay: number): Date | null {
     return bsToAd(bsYear, bsMonth, bsDay);
   }
 
@@ -68,9 +68,9 @@ export class NepaliDateService {
 
   /**
    * Get today's date in BS
-   * @returns BSDate object
+   * @returns BSDate object, or null when out of range
    */
-  todayBs(): BSDate {
+  todayBs(): BSDate | null {
     return this.adToBs(new Date());
   }
 }

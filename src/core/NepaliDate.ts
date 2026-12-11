@@ -8,35 +8,32 @@ export class NepaliDate {
   public nepali: string;
   public bsDate: BSDate;
 
-  constructor(date?: Date | BSDate | string) {
-    if (!date) {
-      this._bs = adToBs(new Date()) || { year: 2081, month: 1, day: 1 };
+  /**
+   * @param date BS string ("YYYY-MM-DD" or "YYYY/MM/DD"), BSDate object or AD Date.
+   *             Omit (or pass null/undefined) for today.
+   * @throws RangeError when the date is invalid or outside 1970-2099 BS
+   */
+  constructor(date?: Date | BSDate | string | null) {
+    let bs: BSDate | null;
+    if (date === undefined || date === null) {
+      bs = adToBs(new Date());
     } else if (date instanceof Date) {
-      this._bs = adToBs(date) || adToBs(new Date()) || { year: 2081, month: 1, day: 1 };
-    } else if (typeof date === "string") {
-      const [y, m, d] = date.split(/[-/]/).map(Number);
-      if (Number.isNaN(y) || Number.isNaN(m) || Number.isNaN(d) ||
-          m < 1 || m > 12 || d < 1 || d > 32) {
-        this._bs = adToBs(new Date()) || { year: 2081, month: 1, day: 1 };
-      } else {
-        this._bs = { year: y, month: m, day: d };
-      }
+      bs = adToBs(date);
     } else {
-      this._bs = date;
+      const [year, month, day] =
+        typeof date === "string"
+          ? date.split(/[-/]/).map(Number)
+          : [date.year, date.month, date.day];
+      bs = bsToAd(year, month, day) ? { year, month, day } : null;
+    }
+    if (!bs) {
+      throw new RangeError(`NepaliDate: invalid or out-of-range date: ${String(date)}`);
     }
 
-    // Initialize result properties
-    this.bsDate = { ...this._bs };
-    this.ad = bsToAd(this._bs.year, this._bs.month, this._bs.day);
-    this.bs = `${this._bs.year}-${String(this._bs.month).padStart(2, "0")}-${String(this._bs.day).padStart(2, "0")}`;
-    this.nepali = toNepaliNumeral(this.bs); 
-  }
-
-  private get _bs(): BSDate {
-    return this.bsDate;
-  }
-  private set _bs(val: BSDate) {
-    this.bsDate = val;
+    this.bsDate = bs;
+    this.ad = bsToAd(bs.year, bs.month, bs.day);
+    this.bs = `${bs.year}-${String(bs.month).padStart(2, "0")}-${String(bs.day).padStart(2, "0")}`;
+    this.nepali = toNepaliNumeral(this.bs);
   }
 
   toString(): string {

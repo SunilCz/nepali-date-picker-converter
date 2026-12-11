@@ -21,10 +21,10 @@ This method uses the library's JavaScript UMD bundle to mount the React-based da
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 
 <!-- Nepali Date Picker & Styles (v0.1.34) -->
-<script src="https://unpkg.com/nepali-date-picker-converter@0.1.34/dist/bundle.react.umd.js"></script>
+<script src="https://unpkg.com/nepali-date-picker-converter@0.1.35-beta.1/dist/bundle.react.umd.js"></script>
 <link
   rel="stylesheet"
-  href="https://unpkg.com/nepali-date-picker-converter@0.1.34/dist/bundle.react.umd.css"
+  href="https://unpkg.com/nepali-date-picker-converter@0.1.35-beta.1/dist/bundle.react.umd.css"
 />
 ```
 
@@ -122,11 +122,28 @@ Copy [NepaliDateConverter.php](./NepaliDateConverter.php) to your project.
 
 ### 2. Method Reference
 
-| Method                    | Description       | Input                       | Output                                    |
-| :------------------------ | :---------------- | :-------------------------- | :---------------------------------------- |
-| `adToBs($date)`           | English to Nepali | `DateTime` or `string`      | `['year'=>int, 'month'=>int, 'day'=>int]` |
-| `bsToAd($yOrStr, $m, $d)` | Nepali to English | `int` year OR `string` date | `DateTime` object                         |
-| `formatBs($array, $f)`    | Format BS array   | `bsArray`, format string    | `string` (e.g. "2081-10-07")              |
+| Method                    | Description       | Input                                  | Output                                    |
+| :------------------------ | :---------------- | :------------------------------------- | :---------------------------------------- |
+| `adToBs($date)`           | English to Nepali | `DateTimeInterface` or `string`        | `['year'=>int, 'month'=>int, 'day'=>int]` |
+| `bsToAd($yOrStr, $m, $d)` | Nepali to English | `int` year/month/day OR `string` date  | `DateTime` object                         |
+| `formatBs($array, $f)`    | Format BS array   | `bsArray`, format string               | `string` (e.g. "2081-10-07")              |
+
+### Errors
+
+Both converters throw `InvalidArgumentException` instead of returning a wrong date:
+
+- `adToBs`: unparsable date, a date before **1913-04-13**, or after **2043-04-13** (supported range is 1970–2099 BS). The date you pass in is not modified.
+- `bsToAd`: a malformed string (`"2080-05"`), a month outside 1–12, a day that does not exist in that month (for example day 32 of Baisakh), non-integer parts, or a year outside 1970–2099.
+
+```php
+try {
+    $ad = NepaliDateConverter::bsToAd($request->input('nepali_date')); // "2081-10-07"
+} catch (InvalidArgumentException $e) {
+    return back()->withErrors(['nepali_date' => 'Enter a valid Nepali date (YYYY-MM-DD).']);
+}
+```
+
+> Upgrading from an older copy: dates for BS 1970–1999 and parts of 2084–2099 changed because the calendar table was corrected (verified against Nepali Patro). Replace your copy of `NepaliDateConverter.php` with the new one.
 
 ### 3. Practical Laravel Storage Pattern
 
@@ -213,8 +230,8 @@ $ad = NepaliDateConverter::bsToAd((int)$y, (int)$m, (int)$d);
     <title>PHP Nepali Date Demo</title>
     <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-    <script src="https://unpkg.com/nepali-date-picker-converter@0.1.34/dist/bundle.react.umd.js"></script>
-    <link rel="stylesheet" href="https://unpkg.com/nepali-date-picker-converter@0.1.34/dist/bundle.react.umd.css">
+    <script src="https://unpkg.com/nepali-date-picker-converter@0.1.35-beta.1/dist/bundle.react.umd.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/nepali-date-picker-converter@0.1.35-beta.1/dist/bundle.react.umd.css">
 </head>
 <body>
     <h1>Nepali Date Integration</h1>

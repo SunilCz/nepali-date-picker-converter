@@ -13,30 +13,33 @@ class NepaliDateConverter
     /**
      * Convert English (AD) date to Nepali (BS) date
      * 
-     * @param DateTime|string $adDate English date (DateTime object or date string)
+     * @param DateTimeInterface|string $adDate English date (date object or date string)
      * @return array Array with 'year', 'month', and 'day' keys
+     * @throws InvalidArgumentException when the date is invalid or outside 1970-2099 BS
      */
     public static function adToBs($adDate): array
     {
         if (is_string($adDate)) {
-            $adDate = new DateTime($adDate);
+            try {
+                $adDate = new DateTime($adDate);
+            } catch (Exception $e) {
+                throw new InvalidArgumentException("Invalid AD date");
+            }
         }
 
-        if (!($adDate instanceof DateTime)) {
+        if (!($adDate instanceof DateTimeInterface)) {
             throw new InvalidArgumentException("Invalid AD date");
         }
 
-        // Normalize to UTC midnight
-        $adDate->setTime(0, 0, 0);
-        $reference = new DateTime(self::AD_REFERENCE);
-        $reference->setTime(0, 0, 0);
+        // Calendar day only: a fresh midnight object, so the caller's date is left untouched
+        $day = new DateTime($adDate->format('Y-m-d'));
+        $diff = (new DateTime(self::AD_REFERENCE))->diff($day);
 
-        $diff = $adDate->diff($reference);
-        $totalDays = (int) $diff->days;
-
-        if ($totalDays < 0) {
+        // invert === 1 means the date is before the first supported day
+        if ($diff->invert) {
             throw new InvalidArgumentException("AD date is before supported Nepali calendar range");
         }
+        $totalDays = (int) $diff->days;
 
         $yearData = self::getNepaliMonthsData();
         $bsYear = self::NP_INITIAL_YEAR;
@@ -80,22 +83,26 @@ class NepaliDateConverter
      * Convert Nepali (BS) date to English (AD) date
      * Accepts (year, month, day) OR (dateString)
      * 
-     * @param int|string $yearOrStr Nepali year or full date string (YYYY-MM-DD)
+     * @param int|string $yearOrStr Nepali year or full date string (YYYY-MM-DD or YYYY/MM/DD)
      * @param int|null $bsMonth Nepali month (1-12)
-     * @param int|null $bsDay Nepali day
+     * @param int|null $bsDay Nepali day (1 to the month's length)
      * @return DateTime English date as DateTime object
+     * @throws InvalidArgumentException when the date is malformed, not a real BS day, or outside 1970-2099 BS
      */
     public static function bsToAd($yearOrStr, $bsMonth = null, $bsDay = null): DateTime
     {
-        if (is_string($yearOrStr)) {
-            $parts = preg_split('/[-|\/]/', $yearOrStr);
-            $bsYear = (int) $parts[0];
-            $bsMonth = (int) $parts[1];
-            $bsDay = (int) $parts[2];
+        if (is_string($yearOrStr) && $bsMonth === null && $bsDay === null) {
+            if (!preg_match('/^\s*(\d{1,4})[-\/](\d{1,2})[-\/](\d{1,2})\s*$/', $yearOrStr, $m)) {
+                throw new InvalidArgumentException("Invalid BS date string, expected YYYY-MM-DD");
+            }
+            [$bsYear, $bsMonth, $bsDay] = [(int) $m[1], (int) $m[2], (int) $m[3]];
         } else {
-            $bsYear = (int) $yearOrStr;
-            $bsMonth = (int) $bsMonth;
-            $bsDay = (int) $bsDay;
+            foreach ([$yearOrStr, $bsMonth, $bsDay] as $part) {
+                if (!is_int($part) && !(is_string($part) && ctype_digit($part))) {
+                    throw new InvalidArgumentException("BS year, month and day must be whole numbers");
+                }
+            }
+            [$bsYear, $bsMonth, $bsDay] = [(int) $yearOrStr, (int) $bsMonth, (int) $bsDay];
         }
 
         $yearIndex = $bsYear - self::NP_INITIAL_YEAR;
@@ -105,14 +112,21 @@ class NepaliDateConverter
             throw new InvalidArgumentException("BS year out of supported range");
         }
 
+        $months = $yearData[$yearIndex];
+
+        if ($bsMonth < 1 || $bsMonth > 12) {
+            throw new InvalidArgumentException("BS month must be between 1 and 12");
+        }
+        if ($bsDay < 1 || $bsDay > $months[$bsMonth - 1]) {
+            throw new InvalidArgumentException("BS day must be between 1 and {$months[$bsMonth - 1]} for {$bsYear}-{$bsMonth}");
+        }
+
         $totalDays = 0;
 
         // Add days from previous years
         for ($y = 0; $y < $yearIndex; $y++) {
             $totalDays += array_sum($yearData[$y]);
         }
-
-        $months = $yearData[$yearIndex];
 
         // Add days from previous months in the same year
         for ($m = 0; $m < $bsMonth - 1; $m++) {

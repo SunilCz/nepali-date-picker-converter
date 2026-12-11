@@ -32,6 +32,18 @@ For React component, also install React (if not already installed):
 npm install react react-dom
 ```
 
+**Requirements**
+
+- The core converter (`adToBs`, `bsToAd`, `NepaliDate`, formatters) has **no dependencies**.
+- The React date picker and `mountNepaliDatePicker` need **React 18 or newer** (`react` and `react-dom` `>=18`).
+- Works in Node (CommonJS and ESM), browsers, and server-rendered frameworks such as Next.js (see [Server-side rendering](#️-server-side-rendering--nextjs)).
+
+**Pre-release:** the `beta` tag carries the newest, not yet stable, build:
+
+```bash
+npm install nepali-date-picker-converter@beta
+```
+
 ### Option 2: CDN (Recommended for PHP/Vanilla JS)
 
 You can use the library directly in your HTML files.
@@ -39,7 +51,7 @@ You can use the library directly in your HTML files.
 #### Core Logic Only (**React-Free**, 16KB)
 
 ```html
-<script src="https://unpkg.com/nepali-date-picker-converter@0.1.34/dist/bundle.umd.js"></script>
+<script src="https://unpkg.com/nepali-date-picker-converter@0.1.35-beta.1/dist/bundle.umd.js"></script>
 ```
 
 #### Full UI Component (Requires React)
@@ -50,10 +62,10 @@ You can use the library directly in your HTML files.
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 
 <!-- Library & Styles -->
-<script src="https://unpkg.com/nepali-date-picker-converter@0.1.34/dist/bundle.react.umd.js"></script>
+<script src="https://unpkg.com/nepali-date-picker-converter@0.1.35-beta.1/dist/bundle.react.umd.js"></script>
 <link
   rel="stylesheet"
-  href="https://unpkg.com/nepali-date-picker-converter@0.1.34/dist/bundle.react.umd.css"
+  href="https://unpkg.com/nepali-date-picker-converter@0.1.35-beta.1/dist/bundle.react.umd.css"
 />
 ```
 
@@ -75,9 +87,20 @@ console.log(englishDate);
 // Date object: 2024-01-29
 ```
 
+Invalid input never silently rolls over into another month:
+
+```typescript
+bsToAd(2080, 1, 40); // null  (Baisakh 2080 has 31 days)
+bsToAd("2080-13-01"); // ""    (string input returns "" instead of null)
+adToBs(new Date(1900, 0, 1)); // null  (outside 1970-2099 BS)
+
+new NepaliDate("2080-13-01"); // throws RangeError
+new NepaliDate(); // today
+```
+
 ### Vanilla JS / PHP / Laravel (No React knowledge needed)
 
-Use the `mountNepaliDatePicker` helper to embed the UI component without writing React code.
+Use the `mountNepaliDatePicker` helper to embed the UI component without writing React code. It runs in the browser only and needs React 18+ (the CDN example below includes the React 18 scripts it needs).
 
 ```html
 <div id="datepicker"></div>
@@ -156,13 +179,30 @@ export class AppComponent implements AfterViewInit {
 
 ### Core Functions
 
-#### `adToBs(adDate: Date): BSDate`
+Supported range: **1970-01-01 BS to 2099-12-30 BS** (1913-04-13 AD to 2043-04-13 AD).
+
+#### `adToBs(adDate: Date | string)`
 
 Converts English (Gregorian) to Nepali (Bikram Sambat).
 
-#### `bsToAd(year: number, month: number, day: number): Date`
+- `Date` in → `BSDate` (`{ year, month, day }`) out, or `null` if invalid or out of range.
+- `string` in (e.g. `"2026-12-11"`) → `"YYYY-MM-DD"` BS string out, or `""` if invalid or out of range.
+
+#### `bsToAd(year, month, day)` / `bsToAd("YYYY-MM-DD")` / `bsToAd(nepaliDate)`
 
 Converts Nepali (Bikram Sambat) to English (Gregorian).
+
+- Numbers or a `NepaliDate` in → `Date` (UTC midnight) out, or `null`.
+- A string in (`-` or `/` separated) → `"YYYY-MM-DD"` AD string out, or `""`.
+- Returns `null` / `""` when the day does not exist: day `0`, a day beyond that month's length, month outside 1–12, fractions, `NaN`, or a year outside 1970–2099.
+
+#### `new NepaliDate(date?)`
+
+Accepts a BS string (`"2083-08-25"`, `"2083/8/25"`), a `{ year, month, day }` object, an AD `Date`, or nothing (today). Throws a `RangeError` if the date is invalid or outside 1970–2099 BS; it never silently falls back to today.
+
+#### Time zones
+
+`bsToAd()` returns a `Date` at **UTC midnight**, and `adToBs()` reads such a date by its UTC calendar day, so results are the same in every time zone. Read the weekday of a returned `Date` with `getUTCDay()` (not `getDay()`). A `Date` at any other time (for example `new Date()` or `new Date(2026, 11, 11)`) is read in the local time zone.
 
 #### `mountNepaliDatePicker(element: string | HTMLElement, props: Props)`
 
@@ -202,12 +242,12 @@ interface NepaliDatePickerProps {
   ) => void;
   /** Custom theme configuration */
   theme?: Theme;
-  /** "YYYY-MM-DD" or NepaliDate object */
-  value?: string | NepaliDate;
-  /** Max selectable date ("YYYY-MM-DD" or NepaliDate) */
-  max?: string | NepaliDate;
-  /** Min selectable date ("YYYY-MM-DD" or NepaliDate) */
-  min?: string | NepaliDate;
+  /** BS date: "YYYY-MM-DD" (unpadded is fine), NepaliDate, { year, month, day } or an AD Date */
+  value?: string | NepaliDate | BSDate | Date;
+  /** Max selectable date (same formats as value). Invalid or out-of-range values are ignored */
+  max?: string | NepaliDate | BSDate | Date;
+  /** Min selectable date (same formats as value). Invalid or out-of-range values are ignored */
+  min?: string | NepaliDate | BSDate | Date;
   /** Custom placeholder for input */
   placeholder?: string;
   /** Custom CSS class for the input field */
@@ -218,6 +258,50 @@ interface NepaliDatePickerProps {
   showLanguageSwitcher?: boolean;
 }
 ```
+
+### ♿ Keyboard & Accessibility
+
+| Key                      | Action                                                         |
+| :----------------------- | :------------------------------------------------------------- |
+| `Enter` / `Space` / `↓`  | Open the calendar (when the input is focused)                  |
+| `Tab`                    | Move between the month, year and day grid                      |
+| `←` `→` / `↑` `↓`        | Previous / next day, previous / next week                      |
+| `Enter` / `Space`        | Select the focused day, or open and pick a month / year        |
+| `Esc`                    | Close the calendar and return focus to the input               |
+
+The popover is exposed as a `dialog` with a labelled `grid`, and the month and year lists as `listbox`es. Disabled days (outside `min`/`max`) cannot be selected by keyboard or mouse.
+
+### 🖥️ Server-side rendering / Next.js
+
+- **Plain conversions on the server** (Server Components, API routes, edge/workers): import from the React-free entry so no React code is loaded.
+
+  ```ts
+  import { adToBs, bsToAd, NepaliDate } from "nepali-date-picker-converter/core";
+  ```
+
+- **The picker** is a client component. In the Next.js App Router, put `"use client"` at the top of the file that renders it, and import the stylesheet once (for example in `app/layout.tsx`):
+
+  ```tsx
+  "use client";
+  import { NepaliDatePicker } from "nepali-date-picker-converter";
+  ```
+
+  ```tsx
+  import "nepali-date-picker-converter/dist/bundle.react.umd.css";
+  ```
+
+- The picker renders nothing on the server and appears after mount, so it never causes a hydration mismatch.
+- Tested with Next.js 13.5, 14, 15 and 16 (React 18.2 – 19).
+
+### ⬆️ Upgrading to 0.1.35
+
+- **Calendar data corrected for 1970–2099 BS** (verified against Nepali Patro). Version 0.1.34 had wrong month lengths for BS 1970–1999 and parts of 2084–2099, so dates in those years shift. 2000–2083 are unchanged.
+- **`bsToAd` is stricter:** a day or month that does not exist returns `null` / `""` instead of rolling into the next month.
+- **`new NepaliDate(invalid)` now throws** a `RangeError` instead of returning today's date. Wrap user input in `try`/`catch`, or validate with `bsToAd(...) !== null`.
+- **React 18+ required** for the picker and `mountNepaliDatePicker` (it uses `react-dom/client`, which also fixes React 19).
+- **CommonJS works:** `require("nepali-date-picker-converter")` previously failed because the entry file was missing.
+- **Time zones:** `adToBs("2026-12-11")` and the picker's weekday grid were one day off in time zones west of UTC (the Americas); fixed.
+- **New:** `nepali-date-picker-converter/core` entry, `min`/`max`/`value` accept `Date` and `{ year, month, day }`, keyboard and screen-reader support.
 
 ### ⚡ Reactivity & Auto-Sync (New)
 
@@ -276,7 +360,7 @@ mountNepaliDatePicker("#root", {
   import {
     adToBs,
     bsToAd,
-  } from "https://unpkg.com/nepali-date-picker-converter@0.1.34/dist/index.mjs";
+  } from "https://unpkg.com/nepali-date-picker-converter@0.1.35-beta.1/dist/index.mjs";
   const bsDate = adToBs(new Date());
   console.log(bsDate);
 </script>
@@ -291,8 +375,11 @@ npm install
 # Build the library
 npm run build
 
-# Run tests
+# Run tests (converter tests in 6 time zones, plus SSR/packaging checks on the built bundle)
 npm test
+
+# PHP converter tests (requires php)
+npm run test:php
 
 # Development mode
 npm run dev

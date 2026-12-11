@@ -355,3 +355,11 @@
   background: white;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
 }
+
+/* Keyboard focus */
+.nck-cell:focus-visible,
+.nck-select-trigger:focus-visible,
+.nck-option:focus-visible {
+  outline: 2px solid var(--nck-primary);
+  outline-offset: -2px;
+}

@@ -1,3 +1,5 @@
+import { adToBs, bsToAd } from "../core/converter";
+
 const nepaliNumerals: string[] = [
   "०",
   "१",
@@ -12,31 +14,33 @@ const nepaliNumerals: string[] = [
 ];
 
 /**
- * Normalizes an input (string or NepaliDate) into a valid ASCII "YYYY-MM-DD" BS string.
- * Returns null if the input is malformed or empty.
+ * Normalizes any BS/AD date input into a valid ASCII "YYYY-MM-DD" BS string.
+ * Accepts: "YYYY-MM-DD" / "YYYY/MM/DD" (month and day may be unpadded), an AD `Date`,
+ * a `{ year, month, day }` object, a `NepaliDate`, or an object with a `.bs` string.
+ * Returns null when empty, malformed, not a real BS day, or outside 1970-2099 BS.
  */
 export function getSafeBSDateString(val: any): string | null {
   if (!val) return null;
-  
+
+  const build = (y: number, m: number, d: number): string | null =>
+    bsToAd(y, m, d)
+      ? `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`
+      : null;
+
+  if (val instanceof Date) {
+    const bs = adToBs(val);
+    return bs ? build(bs.year, bs.month, bs.day) : null;
+  }
+
   if (typeof val === "string") {
-    // Basic format check: YYYY-MM-DD or YYYY/MM/DD
-    const match = val.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
-    if (!match) return null;
-    
-    const [_, y, m, d] = match;
-    return `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
+    const match = val.trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+    return match ? build(+match[1], +match[2], +match[3]) : null;
   }
-  
-  // Handle NepaliDate or objects with .format()
-  if (typeof val.format === "function") {
-    return val.format("YYYY-MM-DD");
-  }
-  
-  // Handle objects with .bs property
-  if (typeof val.bs === "string") {
-    return val.bs;
-  }
-  
+
+  if (typeof val.bs === "string") return getSafeBSDateString(val.bs);
+  if (typeof val.format === "function") return getSafeBSDateString(val.format("YYYY-MM-DD"));
+  if (typeof val.year === "number") return build(val.year, val.month, val.day);
+
   return null;
 }
 

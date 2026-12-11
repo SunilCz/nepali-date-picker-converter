@@ -7,22 +7,35 @@ import {
 import { BSDate, DateFormat, DisplayType } from "./types";
 
 
-/** Nepal Standard Time offset (UTC +05:45) */
-const NEPAL_OFFSET_MIN = 5 * 60 + 45;
-
 /**
- * Normalize AD date to UTC midnight
- * This prevents double timezone offset bugs when dates are manually provided
+ * Reduce a Date to the calendar day it stands for, as a UTC-midnight Date.
+ *
+ * - A Date at exactly 00:00:00.000 UTC is read in UTC. That is what `bsToAd()`
+ *   returns and what `new Date("YYYY-MM-DD")` parses to, so both keep their
+ *   calendar day in every time zone (previously one day early west of UTC).
+ * - Any other Date (`new Date()`, `new Date(y, m, d)`) is read in local time.
+ *
+ * East of UTC the two readings agree for UTC-midnight Dates, so behaviour in
+ * Nepal / India is unchanged.
  */
 function normalizeToUtc(date: Date): Date {
-  return new Date(
-    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
-  );
+  const isUtcMidnight =
+    date.getUTCHours() === 0 &&
+    date.getUTCMinutes() === 0 &&
+    date.getUTCSeconds() === 0 &&
+    date.getUTCMilliseconds() === 0;
+  return isUtcMidnight
+    ? new Date(
+        Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
+      )
+    : new Date(
+        Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
+      );
 }
 
 /**
  * Base reference:
- * 1943-04-14 AD (UTC midnight) === NP_INITIAL_YEAR-01-01 BS
+ * 1913-04-13 AD (UTC midnight) === NP_INITIAL_YEAR-01-01 BS
  */
 const AD_REFERENCE = new Date(Date.UTC(1913, 3, 13));
 
@@ -53,8 +66,8 @@ export function adToBs(adDate: Date | string): BSDate | string | null {
       (adUtc.getTime() - AD_REFERENCE.getTime()) / (1000 * 60 * 60 * 24)
     );
 
-    if (totalDays < 0 || totalDays >= 1000000) {
-      // Basic bounds check
+    if (totalDays < 0) {
+      // Before 1970-01-01 BS (1913-04-13 AD)
       return isStrInput ? "" : null;
     }
 
@@ -137,10 +150,23 @@ export function bsToAd(
       bsDay = day!;
     }
 
+    // Reject NaN, fractions, unknown years, months outside 1-12 and days beyond
+    // the month's real length (previously these silently rolled into other months)
     const yearIndex = bsYear - NP_INITIAL_YEAR;
     const yearData = NP_MONTHS_DATA[yearIndex];
 
-    if (!yearData) return isStrInput ? "" : null;
+    if (
+      !Number.isInteger(bsYear) ||
+      !Number.isInteger(bsMonth) ||
+      !Number.isInteger(bsDay) ||
+      !yearData ||
+      bsMonth < 1 ||
+      bsMonth > 12 ||
+      bsDay < 1 ||
+      bsDay > yearData[0][bsMonth - 1]
+    ) {
+      return isStrInput ? "" : null;
+    }
 
     let totalDays = 0;
     for (let y = 0; y < yearIndex; y++) {
@@ -148,8 +174,6 @@ export function bsToAd(
     }
 
     const months = yearData[0];
-    if (bsMonth < 1 || bsMonth > 12) return isStrInput ? "" : null;
-
     for (let m = 0; m < bsMonth - 1; m++) {
       totalDays += months[m];
     }
@@ -211,10 +235,8 @@ export function formatBs(
   let m = displayMonth === "numeric" ? convertToNepaliNumber(date.month) : monthName;
   let d = displayDay === "numeric" ? convertToNepaliNumber(date.day) : dayName;
 
-  return format
-    .replace("YYYY", y)
-    .replace("MM", m)
-    .replace("DD", d);
+  // single pass, so substituted text is never re-scanned for tokens
+  return format.replace(/YYYY|MM|DD/g, (t) => (t === "YYYY" ? y : t === "MM" ? m : d));
 }
 
 /** Convert 1,2,3.. to Nepali digits १,२,३.. */

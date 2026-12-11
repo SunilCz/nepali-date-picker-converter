@@ -8,7 +8,7 @@ import {
 } from '../core/metadata';
 import { toNepaliNumeral, getSafeBSDateString } from '../utils/formatter';
 import './styles.css';
-import { DatePickerResult, LanguageCode, Theme, NepaliDatePickerProps } from '../core/types';
+import { DatePickerResult, LanguageCode, NepaliDatePickerProps } from '../core/types';
 
 
 import { NepaliDate } from '../core/NepaliDate';
@@ -40,8 +40,11 @@ export const NepaliDatePicker = ({
     }, []);
 
     // Parse max and min for comparison
-    const maxDateStr = useMemo(() => max ? (typeof max === 'string' ? max : max.format("YYYY-MM-DD")) : null, [max]);
-    const minDateStr = useMemo(() => min ? (typeof min === 'string' ? min : min.format("YYYY-MM-DD")) : null, [min]);
+    // (string, Date, {year,month,day} or NepaliDate; unpadded strings are fine)
+    const maxKey = typeof max === 'object' && max !== null && !(max instanceof Date) ? JSON.stringify(max.bsDate ?? max) : String(max ?? '');
+    const minKey = typeof min === 'object' && min !== null && !(min instanceof Date) ? JSON.stringify(min.bsDate ?? min) : String(min ?? '');
+    const maxDateStr = useMemo(() => getSafeBSDateString(max), [maxKey]);
+    const minDateStr = useMemo(() => getSafeBSDateString(min), [minKey]);
 
     useEffect(() => {
         if (prevLanguageProp.current !== language) {
@@ -51,6 +54,8 @@ export const NepaliDatePicker = ({
     }, [language]);
     const [activeDropdown, setActiveDropdown] = useState<'m' | 'y' | null>(null);
     const pickerRef = useRef<HTMLDivElement>(null);
+    const inputRef = useRef<HTMLInputElement>(null);
+    const gridRef = useRef<HTMLDivElement>(null);
     const yearOptionsRef = useRef<HTMLDivElement>(null);
     const monthOptionsRef = useRef<HTMLDivElement>(null);
 
@@ -159,7 +164,9 @@ export const NepaliDatePicker = ({
         if (yearIndex >= 0 && yearIndex < NP_MONTHS_DATA.length && view.m >= 0 && view.m < 12) {
             try {
                 const ad = bsToAd(view.y, view.m + 1, 1);
-                return ad ? ad.getDay() : 0;
+                // bsToAd returns UTC midnight, so read the weekday in UTC
+                // (local getDay() is one day early west of UTC)
+                return ad ? ad.getUTCDay() : 0;
             } catch (e) {
                 return 0;
             }
@@ -178,8 +185,7 @@ export const NepaliDatePicker = ({
         if (isDateDisabled(view.y, view.m + 1, day)) return;
         const dateStr = `${view.y}-${String(view.m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
         updateSelection(dateStr, view.y, view.m + 1, day);
-        setActiveDropdown(null);
-        setIsOpen(false);
+        closePopover();
     };
 
     const handleToday = () => {
@@ -187,16 +193,37 @@ export const NepaliDatePicker = ({
         const dateStr = `${todayBS.year}-${String(todayBS.month).padStart(2, '0')}-${String(todayBS.day).padStart(2, '0')}`;
         setView({ y: todayBS.year, m: todayBS.month - 1 });
         updateSelection(dateStr, todayBS.year, todayBS.month, todayBS.day);
-        setActiveDropdown(null);
-        setIsOpen(false);
+        closePopover();
     };
 
     const handleClear = (e: React.MouseEvent) => {
         e.stopPropagation();
         setSelectedDate("");
         onChange?.(null, null);
+        closePopover();
+    };
+
+    const closePopover = () => {
         setActiveDropdown(null);
         setIsOpen(false);
+        inputRef.current?.focus();
+    };
+
+    // Enter / Space activate an element that is not a native button
+    const onActivate = (fn: () => void) => (e: React.KeyboardEvent) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            e.stopPropagation();
+            fn();
+        }
+    };
+
+    // Arrow keys move between enabled day cells (Left/Right = 1 day, Up/Down = 1 week)
+    const onDayKeyDown = (e: React.KeyboardEvent, d: number) => {
+        const step = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 } as Record<string, number>)[e.key];
+        if (!step) return;
+        e.preventDefault();
+        gridRef.current?.querySelector<HTMLElement>(`.nck-cell[data-day="${d + step}"]`)?.focus();
     };
 
     const updateSelection = (dateStr: string, y: number, m: number, d: number) => {
@@ -216,12 +243,23 @@ export const NepaliDatePicker = ({
 
     if (!isMounted) return null;
 
+    // Day that takes the Tab stop: the selected one in view, otherwise the 1st
+    const selectedInView = selectedDate.startsWith(`${view.y}-${String(view.m + 1).padStart(2, '0')}-`)
+        ? Number(selectedDate.slice(-2)) : 1;
+
     return (
-        <div className="nck-wrapper" style={dynamicStyle} ref={pickerRef}>
+        <div className="nck-wrapper" style={dynamicStyle} ref={pickerRef}
+            onKeyDown={(e) => { if (e.key === 'Escape' && isOpen) { e.stopPropagation(); closePopover(); } }}>
             <div className={`nck-input-box ${inputClassName || ""}`} onClick={() => setIsOpen(!isOpen)}>
                 <input
+                    ref={inputRef}
                     className={`nck-input ${inputClassName || ""}`}
                     readOnly
+                    aria-haspopup="dialog"
+                    aria-expanded={isOpen}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); setIsOpen(true); }
+                    }}
                     value={(dateLan === 'np' || (dateLan === 'en' && currentLanguage === 'np')) ? toNepaliNumeral(selectedDate) : selectedDate}
                     placeholder={placeholder || ((dateLan === 'np' || (dateLan === 'en' && currentLanguage === 'np')) ? "२०८२-०९-३०" : "YYYY-MM-DD")}
                 />
@@ -233,18 +271,21 @@ export const NepaliDatePicker = ({
             </div>
 
             {isOpen && (
-                <div className="nck-popover">
+                <div className="nck-popover" role="dialog" aria-label="Choose date">
                     <div className="nck-nav-row">
                         {/* Custom Month Dropdown */}
                         <div className="nck-custom-select">
-                            <div className="nck-select-trigger" onClick={() => setActiveDropdown(activeDropdown === 'm' ? null : 'm')}>
+                            <div className="nck-select-trigger" role="button" tabIndex={0} aria-haspopup="listbox" aria-expanded={activeDropdown === 'm'} aria-label="Month"
+                                onClick={() => setActiveDropdown(activeDropdown === 'm' ? null : 'm')}
+                                onKeyDown={onActivate(() => setActiveDropdown(activeDropdown === 'm' ? null : 'm'))}>
                                 {monthsList[view.m]}
                             </div>
                             {activeDropdown === 'm' && (
-                                <div className="nck-select-options" ref={monthOptionsRef}>
+                                <div className="nck-select-options" role="listbox" ref={monthOptionsRef}>
                                     {monthsList.map((n, i) => (
-                                        <div key={i} className={`nck-option ${view.m === i ? 'selected' : ''}`}
-                                            onClick={() => { setView({ ...view, m: i }); setActiveDropdown(null); }}>
+                                        <div key={i} className={`nck-option ${view.m === i ? 'selected' : ''}`} role="option" tabIndex={0} aria-selected={view.m === i}
+                                            onClick={() => { setView({ ...view, m: i }); setActiveDropdown(null); }}
+                                            onKeyDown={onActivate(() => { setView({ ...view, m: i }); setActiveDropdown(null); })}>
                                             {n}
                                         </div>
                                     ))}
@@ -254,14 +295,17 @@ export const NepaliDatePicker = ({
 
                         {/* Custom Year Dropdown */}
                         <div className="nck-custom-select">
-                            <div className="nck-select-trigger" onClick={() => setActiveDropdown(activeDropdown === 'y' ? null : 'y')}>
+                            <div className="nck-select-trigger" role="button" tabIndex={0} aria-haspopup="listbox" aria-expanded={activeDropdown === 'y'} aria-label="Year"
+                                onClick={() => setActiveDropdown(activeDropdown === 'y' ? null : 'y')}
+                                onKeyDown={onActivate(() => setActiveDropdown(activeDropdown === 'y' ? null : 'y'))}>
                                 {(yearLan === 'np' || (yearLan === 'en' && currentLanguage === 'np')) ? toNepaliNumeral(view.y) : view.y}
                             </div>
                             {activeDropdown === 'y' && (
-                                <div className="nck-select-options" ref={yearOptionsRef}>
+                                <div className="nck-select-options" role="listbox" ref={yearOptionsRef}>
                                     {availableYears.map(y => (
-                                        <div key={y} className={`nck-option ${view.y === y ? 'selected' : ''}`}
-                                            onClick={() => { setView({ ...view, y: y }); setActiveDropdown(null); }}>
+                                        <div key={y} className={`nck-option ${view.y === y ? 'selected' : ''}`} role="option" tabIndex={0} aria-selected={view.y === y}
+                                            onClick={() => { setView({ ...view, y: y }); setActiveDropdown(null); }}
+                                            onKeyDown={onActivate(() => { setView({ ...view, y: y }); setActiveDropdown(null); })}>
                                             {(yearLan === 'np' || (yearLan === 'en' && currentLanguage === 'np')) ? toNepaliNumeral(y) : y}
                                         </div>
                                     ))}
@@ -289,7 +333,7 @@ export const NepaliDatePicker = ({
                         {daysList.map((d, i) => <div key={i} className="nck-week-day">{(dayLan === 'np' || (dayLan === 'en' && currentLanguage === 'np')) ? d.substring(0, 3) : d.substring(0, 2)}</div>)}
                     </div>
 
-                    <div className="nck-date-grid">
+                    <div className="nck-date-grid" role="grid" aria-label={`${monthsList[view.m]} ${view.y}`} ref={gridRef}>
                         {[...Array(startDayOfWeek)].map((_, i) => <div key={i} className="nck-cell empty"></div>)}
                         {[...Array(monthDays)].map((_, i) => {
                             const d = i + 1;
@@ -297,7 +341,11 @@ export const NepaliDatePicker = ({
                             const isToday = todayBS.year === view.y && todayBS.month === (view.m + 1) && todayBS.day === d;
                             const disabled = isDateDisabled(view.y, view.m + 1, d);
                             return (
-                                <div key={d} className={`nck-cell ${isSelected ? 'active' : ''} ${isToday ? 'today' : ''} ${disabled ? 'disabled' : ''}`} onClick={() => handleSelect(d)}>
+                                <div key={d} className={`nck-cell ${isSelected ? 'active' : ''} ${isToday ? 'today' : ''} ${disabled ? 'disabled' : ''}`}
+                                    role="gridcell" data-day={d} tabIndex={disabled || d !== selectedInView ? -1 : 0}
+                                    aria-selected={isSelected} aria-disabled={disabled || undefined} aria-current={isToday ? 'date' : undefined}
+                                    onClick={() => handleSelect(d)}
+                                    onKeyDown={(e) => { onActivate(() => handleSelect(d))(e); onDayKeyDown(e, d); }}>
                                     {(dateLan === 'np' || (dateLan === 'en' && currentLanguage === 'np')) ? toNepaliNumeral(d) : d}
                                 </div>
                             );

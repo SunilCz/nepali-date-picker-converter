@@ -1,19 +1,26 @@
 {
   "name": "nepali-date-picker-converter",
-  "version": "0.1.35-beta.0",
+  "version": "0.1.35-beta.1",
   "description": "A Nepali date picker and converter library for converting between Nepali (Bikram Sambat) and English (Gregorian) calendars. Works with React, Angular, PHP, Laravel, and vanilla JavaScript.",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
   "unpkg": "dist/bundle.umd.js",
   "browser": "dist/bundle.umd.js",
-  "types": "dist/src/index.d.ts",
+  "types": "dist/index.d.ts",
   "exports": {
     ".": {
+      "types": "./dist/index.d.ts",
       "import": "./dist/index.mjs",
-      "require": "./dist/index.js",
-      "types": "./dist/src/index.d.ts"
+      "require": "./dist/index.js"
     },
-    "./dist/bundle.react.umd.css": "./dist/bundle.react.umd.css"
+    "./core": {
+      "types": "./dist/core.d.ts",
+      "import": "./dist/core.mjs",
+      "require": "./dist/core.cjs"
+    },
+    "./dist/bundle.react.umd.css": "./dist/bundle.react.umd.css",
+    "./dist/index.css": "./dist/index.css",
+    "./package.json": "./package.json"
   },
   "files": [
     "dist",
@@ -23,14 +30,18 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsc && npm run build:bundle",
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
+    "build": "npm run clean && tsc --emitDeclarationOnly && npm run build:bundle",
     "build:bundle": "rollup -c",
     "dev": "nodemon --watch src --ext ts --exec ts-node src/index.ts",
     "dev:browser": "vite",
     "preview": "vite preview",
     "prepublishOnly": "npm run build",
-    "test": "npm run test:core",
+    "test": "npm run test:core && npm run test:tz && npm run test:ssr",
     "test:core": "ts-node test/core.test.ts",
+    "test:tz": "node test/run-tz.js",
+    "test:ssr": "node test/ssr.test.js",
+    "test:php": "php test/php.test.php",
     "test:simple": "node test/simple.test.js",
     "test:browser": "npm run build && npm run dev:browser"
   },
@@ -54,8 +65,8 @@
   "author": "",
   "license": "MIT",
   "peerDependencies": {
-    "react": ">=16.8.0",
-    "react-dom": ">=16.8.0"
+    "react": ">=18.0.0",
+    "react-dom": ">=18.0.0"
   },
   "peerDependenciesMeta": {
     "react": {
